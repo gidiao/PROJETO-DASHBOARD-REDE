@@ -1,151 +1,289 @@
-/*
- * Dashboard SCAAR
- * Os dados vêm da API Flask; este arquivo não gera métricas fictícias.
- */
 const API_BASE_URL = (window.SCAAR_API_BASE_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
-
-const byId = (id) => document.getElementById(id);
-const newTestButton = document.querySelector(".new-test-button");
-const startMonitoringButton = byId("start-monitoring-button");
-const pauseMonitoringButton = byId("pause-monitoring-button");
-const monitoringStatusText = byId("monitoring-status-text");
-const statusIndicator = document.querySelector(".status-indicator");
-const testStatus = byId("test-status");
-
-let monitoringInterval = null;
 let requestInProgress = false;
+
+// Limiares de Alerta (os mesmos usados no backend/literatura)
+const LIMITE_ALERTA = 80.0;
+const LIMITE_CRITICO = 95.0;
+const PENDING_LOGS_KEY = "scaar_pending_frontend_logs";
 
 function numero(valor, casas = 1) {
     if (valor === null || valor === undefined || valor === "") return "N/D";
     const n = Number(valor);
-    return Number.isFinite(n)
-        ? n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: casas })
-        : "N/D";
+    return Number.isFinite(n) ? n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: casas }) : "N/D";
 }
 
 function dataHora(valor) {
-    if (!valor) return "Sem coleta registrada";
+    if (!valor) return "Sem registro";
     const data = new Date(String(valor).replace(" ", "T"));
-    if (Number.isNaN(data.getTime())) return String(valor);
-    return data.toLocaleString("pt-BR");
+    return Number.isNaN(data.getTime()) ? String(valor) : data.toLocaleString("pt-BR");
 }
 
-function setText(id, value) {
-    const element = byId(id);
-    if (element) element.textContent = value;
+function toggleMachine(element) {
+    const container = element.closest('.machine-container');
+    container.classList.toggle('expanded');
+    const btn = container.querySelector('.toggle-btn');
+    btn.textContent = container.classList.contains('expanded') ? 'Recolher ▲' : 'Expandir ▼';
 }
 
-function setWidth(selector, percentage) {
-    const element = document.querySelector(selector);
-    if (element) element.style.width = `${Math.max(0, Math.min(100, Number(percentage) || 0))}%`;
+function minimizarTodasAsMaquinas(container) {
+    const cartoes = container.querySelectorAll('.machine-container');
+    cartoes.forEach(cartao => {
+        cartao.classList.remove('expanded');
+        const btn = cartao.querySelector('.toggle-btn');
+        if (btn) btn.textContent = 'Expandir ▼';
+    });
 }
 
-function setStatus(online, hasData) {
-    const status = byId("network-status");
-    if (status) status.textContent = online ? "ONLINE" : (hasData ? "SEM ATUALIZAÇÃO" : "SEM DADOS");
-    setText("network-status-description",
-        online ? "O agente está enviando dados recentes" :
-        (hasData ? "A última coleta está antiga; verifique o agente" : "Aguardando a primeira coleta do agente"));
-    if (statusIndicator) statusIndicator.style.backgroundColor = online ? "#22c55e" : "#9ca3af";
+function setTxt(parent, className, value) {
+    const el = parent.querySelector(`.${className}`);
+    if (el) el.textContent = value;
 }
 
-async function obterJSON(caminho) {
-    const response = await fetch(`${API_BASE_URL}${caminho}`, { cache: "no-store" });
-    const dados = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(dados.detalhe || dados.erro || `Erro HTTP ${response.status}`);
+function aplicarCorAlerta(parent, className, valorNumerico) {
+    const el = parent.querySelector(`.${className}`);
+    if (!el) return;
+
+    el.style.backgroundColor = '#e2e8f0';
+    el.style.color = '#555';
+
+    if (valorNumerico == null) return;
+
+    if (valorNumerico >= LIMITE_CRITICO) {
+        el.style.backgroundColor = '#fee2e2';
+        el.style.color = '#b91c1c';
+        el.style.fontWeight = 'bold';
+    } else if (valorNumerico >= LIMITE_ALERTA) {
+        el.style.backgroundColor = '#fef3c7';
+        el.style.color = '#b45309';
+        el.style.fontWeight = 'bold';
+    } else {
+        el.style.fontWeight = 'normal';
     }
-    return dados;
+}
+
+function classificarErroPadrao(error, moduloPadrao) {
+    if (error && error.codigo) {
+        return {
+            codigo: error.codigo,
+            titulo: error.titulo || "Falha no servidor",
+            mensagem: error.mensagem || "O servidor retornou uma resposta inesperada.",
+            modulo: error.modulo || moduloPadrao,
+            horario: error.horario || new Date().toLocaleString("pt-BR")
+        };
+    }
+
+    return {
+        codigo: "SCAAR-NET-001",
+        titulo: "Conexão interrompida",
+        mensagem: "Não foi possível estabelecer comunicação com o servidor de monitoramento.",
+        modulo: moduloPadrao,
+        horario: new Date().toLocaleString("pt-BR")
+    };
+}
+
+function montarHtmlErro(infoErro, avisoReconexao = true) {
+    const dica = avisoReconexao
+        ? `<p class="error-box-hint">O painel tentará reconectar automaticamente em alguns segundos.</p>`
+        : "";
+
+    return `
+        <div class="error-box error-message" role="alert">
+            <div class="error-box-header">
+                <h3 class="error-box-title">${infoErro.titulo}</h3>
+                <span class="error-code-pill">${infoErro.codigo}</span>
+            </div>
+            <p class="error-box-message">${infoErro.mensagem}</p>
+            ${dica}
+            <div class="error-box-meta">
+                <span><strong>Módulo:</strong> ${infoErro.modulo}</span>
+                <span><strong>Horário:</strong> ${infoErro.horario}</span>
+            </div>
+        </div>
+    `;
+}
+
+function salvarErroPendente(infoErro) {
+    try {
+        const fila = JSON.parse(localStorage.getItem(PENDING_LOGS_KEY) || "[]");
+        // Evita duplicar o mesmo erro várias vezes seguidas enquanto o servidor continua offline
+        const ultimo = fila[fila.length - 1];
+        if (ultimo && ultimo.codigo === infoErro.codigo && ultimo.modulo === infoErro.modulo) {
+            return;
+        }
+        fila.push({
+            codigo: infoErro.codigo,
+            modulo: infoErro.modulo,
+            mensagem: infoErro.mensagem,
+            horario: infoErro.horario
+        });
+        localStorage.setItem(PENDING_LOGS_KEY, JSON.stringify(fila.slice(-50)));
+    } catch (e) {
+        console.warn("Não foi possível salvar erro pendente no localStorage:", e);
+    }
+}
+
+async function sincronizarErrosPendentes() {
+    let fila = [];
+    try {
+        fila = JSON.parse(localStorage.getItem(PENDING_LOGS_KEY) || "[]");
+    } catch (_) {
+        return;
+    }
+
+    if (!fila.length) return;
+
+    try {
+        const resp = await fetch(`${API_BASE_URL}/api/logs/frontend`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ logs: fila })
+        });
+        if (resp.ok) {
+            localStorage.removeItem(PENDING_LOGS_KEY);
+        }
+    } catch (_) {
+        // Mantém na fila para tentar novamente na próxima reconexão
+    }
 }
 
 async function updateDashboard() {
     if (requestInProgress) return;
     requestInProgress = true;
-    if (newTestButton) {
-        newTestButton.disabled = true;
-        newTestButton.textContent = "↻ Atualizando...";
-    }
+
+    const containerPrincipal = document.getElementById("all-machines-container");
+    const template = document.getElementById("machine-template");
 
     try {
-        const dados = await obterJSON("/api/estado");
-        const host = dados.host || {};
-        const hardware = dados.hardware || {};
-        const teste = dados.teste_rede || {};
+        const response = await fetch(`${API_BASE_URL}/api/estado`, { cache: "no-store" });
 
-        const cpu = hardware.cpu_percentual;
-        const memoriaUsada = hardware.memoria_usada_mb;
-        const memoriaTotal = hardware.memoria_total_mb;
-        const ram = Number(memoriaTotal) > 0 ? Number(memoriaUsada) / Number(memoriaTotal) * 100 : null;
-        const ramUsadaGB = Number(memoriaUsada) / 1024;
-        const ramTotalGB = Number(memoriaTotal) / 1024;
+        if (!response.ok) {
+            let erroServidor = null;
+            try {
+                erroServidor = await response.json();
+            } catch (_) {
+                erroServidor = null;
+            }
 
-        setText("host-name", host.nome_maquina || "Host sem nome");
-        setText("host-os", host.sistema_operacional || "Sistema operacional não informado");
-        setText("host-ip", host.endereco_ip || "IP não informado");
-        setText("last-updated", `Última coleta: ${dataHora(hardware.data_hora_coleta)}`);
+            const erroFormatado = {
+                codigo: (erroServidor && erroServidor.codigo) || `SCAAR-API-${response.status}`,
+                titulo: (erroServidor && erroServidor.titulo) || "Falha na comunicação",
+                mensagem: (erroServidor && erroServidor.mensagem) || "O servidor retornou uma resposta inesperada.",
+                modulo: (erroServidor && erroServidor.modulo) || "Dashboard (/api/estado)",
+                horario: (erroServidor && erroServidor.horario) || new Date().toLocaleString("pt-BR")
+            };
+            throw erroFormatado;
+        }
 
-        setText("summary-cpu", cpu == null ? "—" : `${numero(cpu)}%`);
-        setText("summary-ram", ram == null ? "—" : `${numero(ram)}%`);
-        setText("summary-ram-detail", memoriaTotal == null ? "Sem dados de memória" : `${numero(ramUsadaGB, 2)} / ${numero(ramTotalGB, 2)} GB`);
-        setText("cpu-circle", cpu == null ? "—" : `${numero(cpu)}%`);
-        setText("cpu-activity", dados.online ? "Ativo" : "Sem atualização");
-        setText("ram-description", memoriaTotal == null ? "Sem dados de memória" : `${numero(ramUsadaGB, 2)} GB usados / ${numero(ramTotalGB, 2)} GB total`);
-        setText("ram-percentage", ram == null ? "—" : `${numero(ram)}%`);
-        setWidth(".ram-progress", ram || 0);
+        const maquinas = await response.json();
 
-        setText("summary-download", teste.download_mbps == null ? "—" : `${numero(teste.download_mbps)} Mbps`);
-        setText("summary-upload", teste.upload_mbps == null ? "—" : `${numero(teste.upload_mbps)} Mbps`);
-        setText("summary-ping-jitter", teste.ping_ms == null ? "—" : `${numero(teste.ping_ms)} ms / ${numero(teste.jitter_ms)} ms`);
-        setText("network-download", teste.download_mbps == null ? "—" : `${numero(teste.download_mbps)} Mbps`);
-        setText("network-upload", teste.upload_mbps == null ? "—" : `${numero(teste.upload_mbps)} Mbps`);
-        setText("network-ping", teste.ping_ms == null ? "—" : `${numero(teste.ping_ms)} ms`);
-        setText("network-jitter", teste.jitter_ms == null ? "N/D" : `${numero(teste.jitter_ms)} ms`);
-        setText("network-loss", teste.pacotes_descartados == null ? "N/D" : String(teste.pacotes_descartados));
-        setText("test-status", teste.id_teste_rede ? "CONCLUÍDO" : "SEM TESTE");
-        setText("speedtest-server", teste.data_hora_teste ? `Último teste: ${dataHora(teste.data_hora_teste)}` : "Nenhum teste de velocidade registrado");
-        setText("errors-in", hardware.erros_rede_in == null ? "—" : String(hardware.erros_rede_in));
-        setText("errors-out", hardware.erros_rede_out == null ? "—" : String(hardware.erros_rede_out));
-        setText("packets-loss-interface", teste.pacotes_descartados == null ? "N/D" : String(teste.pacotes_descartados));
+        // Conexão reestabelecida: envia eventuais erros SCAAR-NET-001 acumulados offline
+        sincronizarErrosPendentes();
 
-        setStatus(Boolean(dados.online), hardware.data_hora_coleta != null);
+        const loadingMsg = document.getElementById("loading-message");
+        if (loadingMsg) loadingMsg.remove();
+
+        const msgErro = containerPrincipal.querySelector('.error-message');
+        if (msgErro) msgErro.remove();
+
+        const idsOnline = maquinas.map(m => String(m.host.id_host));
+
+        const cartoesNaTela = containerPrincipal.querySelectorAll('.machine-container');
+        cartoesNaTela.forEach(cartao => {
+            if (!idsOnline.includes(cartao.dataset.hostId)) {
+                cartao.remove();
+            }
+        });
+
+        const noMachinesId = "no-machines-msg";
+        let msgVazia = document.getElementById(noMachinesId);
+
+        if (maquinas.length === 0) {
+            if (!msgVazia) {
+                containerPrincipal.innerHTML = `<div id="${noMachinesId}" style="text-align: center; padding: 50px; color: #6b7280;">Nenhuma máquina online no momento. Aguardando conexões...</div>`;
+            }
+            return;
+        } else if (msgVazia) {
+            msgVazia.remove();
+        }
+
+        let novaMaquinaInserida = false;
+
+        maquinas.forEach((maq) => {
+            const host = maq.host || {};
+            const hw = maq.hardware || {};
+            const net = maq.teste_rede || {};
+            const idHost = host.id_host;
+
+            const cpu = hw.cpu_percentual;
+            const ramUsada = hw.memoria_usada_mb;
+            const ramTotal = hw.memoria_total_mb;
+            const ramPct = Number(ramTotal) > 0 ? (Number(ramUsada) / Number(ramTotal)) * 100 : null;
+
+            let machineDiv = containerPrincipal.querySelector(`.machine-container[data-host-id="${idHost}"]`);
+
+            if (!machineDiv) {
+                novaMaquinaInserida = true;
+                const clone = template.content.cloneNode(true);
+                machineDiv = clone.querySelector('.machine-container');
+                machineDiv.dataset.hostId = idHost;
+
+                containerPrincipal.appendChild(clone);
+                machineDiv = containerPrincipal.querySelector(`.machine-container[data-host-id="${idHost}"]`);
+            }
+
+            setTxt(machineDiv, "host-name", host.nome_maquina || "Host Desconhecido");
+            setTxt(machineDiv, "host-ip", host.endereco_ip || "Sem IP");
+            setTxt(machineDiv, "quick-cpu", cpu != null ? `${numero(cpu)}%` : "N/D");
+            setTxt(machineDiv, "quick-ram", ramPct != null ? `${numero(ramPct)}%` : "N/D");
+
+            aplicarCorAlerta(machineDiv, "cpu-badge", cpu);
+            aplicarCorAlerta(machineDiv, "ram-badge", ramPct);
+
+            const dot = machineDiv.querySelector('.status-dot');
+            if (dot) dot.style.backgroundColor = "#22c55e";
+
+            setTxt(machineDiv, "last-updated", dataHora(hw.data_hora_coleta));
+            setTxt(machineDiv, "host-os", host.sistema_operacional || "SO desconhecido");
+            setTxt(machineDiv, "summary-cpu", cpu != null ? `${numero(cpu)}%` : "—");
+            setTxt(machineDiv, "cpu-circle", cpu != null ? `${numero(cpu)}%` : "—");
+
+            const cpuBar = machineDiv.querySelector('.cpu-progress');
+            if (cpuBar) cpuBar.style.width = `${Math.min(100, Math.max(0, cpu || 0))}%`;
+
+            setTxt(machineDiv, "summary-ram", ramPct != null ? `${numero(ramPct)}%` : "—");
+            setTxt(machineDiv, "summary-ram-detail", ramTotal != null ? `${numero(ramUsada / 1024, 2)} / ${numero(ramTotal / 1024, 2)} GB` : "—");
+            setTxt(machineDiv, "ram-percentage", ramPct != null ? `${numero(ramPct)}%` : "—");
+
+            const ramBar = machineDiv.querySelector('.ram-progress');
+            if (ramBar) ramBar.style.width = `${Math.min(100, Math.max(0, ramPct || 0))}%`;
+
+            setTxt(machineDiv, "summary-download", net.download_mbps != null ? `${numero(net.download_mbps)} Mbps` : "—");
+            setTxt(machineDiv, "summary-upload", net.upload_mbps != null ? `${numero(net.upload_mbps)} Mbps` : "—");
+            setTxt(machineDiv, "summary-ping-jitter", net.ping_ms != null ? `${numero(net.ping_ms)} ms / ${numero(net.jitter_ms)} ms` : "—");
+            setTxt(machineDiv, "test-status", net.id_teste_rede ? "CONCLUÍDO" : "SEM TESTE");
+            setTxt(machineDiv, "speedtest-server", net.data_hora_teste ? `Último teste: ${dataHora(net.data_hora_teste)}` : "Sem registro de Speedtest");
+
+            setTxt(machineDiv, "errors-in", hw.erros_rede_in != null ? hw.erros_rede_in : "—");
+            setTxt(machineDiv, "errors-out", hw.erros_rede_out != null ? hw.erros_rede_out : "—");
+            setTxt(machineDiv, "packets-loss-interface", net.pacotes_descartados != null ? net.pacotes_descartados : "—");
+        });
+
+        // Sempre que uma nova máquina entrar online, minimiza todas para visão geral
+        if (novaMaquinaInserida) {
+            minimizarTodasAsMaquinas(containerPrincipal);
+        }
+
     } catch (error) {
-        console.error("Falha ao atualizar dashboard:", error);
-        setStatus(false, false);
-        setText("network-status-description", `Não foi possível acessar a API: ${error.message}`);
-        setText("test-status", "API INDISPONÍVEL");
-        if (monitoringStatusText) monitoringStatusText.textContent = "API indisponível";
+        const infoErro = classificarErroPadrao(error, "Dashboard (/api/estado)");
+        if (infoErro.codigo === "SCAAR-NET-001") {
+            salvarErroPendente(infoErro);
+        }
+        console.error(`[${infoErro.codigo}] Falha em ${infoErro.modulo} às ${infoErro.horario}:`, error);
+        containerPrincipal.innerHTML = montarHtmlErro(infoErro, true);
     } finally {
         requestInProgress = false;
-        if (newTestButton) {
-            newTestButton.disabled = false;
-            newTestButton.textContent = "↻ Atualizar dados";
-        }
     }
 }
 
-function startMonitoring() {
-    if (monitoringInterval !== null) return;
-    updateDashboard();
-    monitoringInterval = window.setInterval(updateDashboard, 10000);
-    if (startMonitoringButton) startMonitoringButton.disabled = true;
-    if (pauseMonitoringButton) pauseMonitoringButton.disabled = false;
-    if (monitoringStatusText) monitoringStatusText.textContent = "Atualização automática ativa";
-    if (statusIndicator) statusIndicator.style.backgroundColor = "#22c55e";
-}
-
-function pauseMonitoring() {
-    if (monitoringInterval === null) return;
-    window.clearInterval(monitoringInterval);
-    monitoringInterval = null;
-    if (startMonitoringButton) startMonitoringButton.disabled = false;
-    if (pauseMonitoringButton) pauseMonitoringButton.disabled = true;
-    if (monitoringStatusText) monitoringStatusText.textContent = "Atualização automática pausada";
-    if (statusIndicator) statusIndicator.style.backgroundColor = "#9ca3af";
-}
-
-if (newTestButton) newTestButton.addEventListener("click", updateDashboard);
-if (startMonitoringButton) startMonitoringButton.addEventListener("click", startMonitoring);
-if (pauseMonitoringButton) pauseMonitoringButton.addEventListener("click", pauseMonitoring);
-
-if (pauseMonitoringButton) pauseMonitoringButton.disabled = true;
 updateDashboard();
+window.setInterval(updateDashboard, 15000);

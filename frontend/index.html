@@ -1,629 +1,337 @@
-
 <!DOCTYPE html>
-<html lang="PT-BR">
+<html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Network Monitoring Dashboard</title>
-
+    <title>Network Monitoring Dashboard - SCAAR</title>
     <link rel="stylesheet" href="style.css">
+
+    <style>
+        .machine-container {
+            background: #ffffff;
+            border: 1px solid #e3e3e6;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .machine-header-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            padding: 15px 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .machine-header-bar:hover { background: #eef2f6; }
+        .machine-quick-info {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .machine-quick-info strong { font-size: 1.1rem; color: #111; }
+        .machine-quick-info span { font-size: 0.9rem; color: #555; background: #e2e8f0; padding: 4px 8px; border-radius: 4px; transition: all 0.3s ease; }
+        .status-dot { height: 12px; width: 12px; background-color: #22c55e; border-radius: 50%; display: inline-block; }
+        .toggle-btn { background: #3b82f6; color: white; border: none; padding: 6px 12px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .machine-body { padding: 20px; display: none; }
+        .machine-container.expanded .machine-body { display: block; }
+        .machine-container.expanded .toggle-btn { background: #64748b; }
+
+        /* Menu Suspenso (Dropdown) */
+        .nav-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .nav-dropdown-btn {
+            padding: 10px 16px;
+            color: #6f6f78;
+            background: transparent;
+            border: none;
+            font-family: inherit;
+            font-size: 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .nav-dropdown-btn:hover,
+        .nav-dropdown.open .nav-dropdown-btn {
+            background-color: #eeeeef;
+            color: #111111;
+        }
+        .nav-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            min-width: 210px;
+            background: #ffffff;
+            border: 1px solid #d8d8dc;
+            border-radius: 8px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
+            padding: 6px;
+            z-index: 1000;
+        }
+        .nav-dropdown.open .nav-dropdown-menu {
+            display: block;
+        }
+        .nav-dropdown-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 10px 12px;
+            background: transparent;
+            border: none;
+            border-radius: 6px;
+            color: #111111;
+            font-family: inherit;
+            font-size: 13px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .nav-dropdown-item:hover {
+            background-color: #f3f4f6;
+        }
+
+        /* Modal de Versão */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(9, 9, 9, 0.55);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 2000;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal-card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border: 1px solid #d8d8dc;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.18);
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .modal-header h3 {
+            font-size: 17px;
+            color: #111111;
+        }
+        .modal-close {
+            background: transparent;
+            border: none;
+            font-size: 20px;
+            color: #6b7280;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .modal-close:hover { color: #111111; }
+        .version-list {
+            list-style: none;
+            margin: 0 0 20px 0;
+            padding: 0;
+            font-size: 13px;
+            color: #374151;
+        }
+        .version-list li {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .version-list li:last-child { border-bottom: none; }
+        .version-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #090909;
+            color: #ffffff;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+    </style>
 </head>
 
 <body>
 
-    <!-- =====================================
-         CABEÇALHO
-    ====================================== -->
-
     <header class="main-header">
-
         <div class="brand">
             <div class="brand-icon">S</div>
-
             <h1>SCAAR</h1>
         </div>
 
-
         <nav class="main-navigation">
+            <a href="index.html" class="active">Dashboard</a>
+            <a href="historico.html">Histórico &amp; Análise</a>
+            <a href="logs.html">Logs de Erro</a>
 
-            <a href="#" class="active">Dashboard</a>
-
-            <a href="#">Histórico &amp; Análise</a>
-
+            <!-- Menu Suspenso -->
+            <div class="nav-dropdown" id="sistema-dropdown">
+                <button type="button" class="nav-dropdown-btn" onclick="toggleDropdown(event)">
+                    Sistema ▾
+                </button>
+                <div class="nav-dropdown-menu">
+                    <button type="button" class="nav-dropdown-item" onclick="abrirModalVersao()">
+                        Versão do Software
+                    </button>
+                    <a href="help.html" class="nav-dropdown-item">
+                        Help (Ajuda &amp; Códigos de Erro)
+                    </a>
+                </div>
+            </div>
         </nav>
 
-
         <div class="computer-information">
-
-            <strong>LAB-PC-2024</strong>
-
-            <span>Ubuntu 22.04 LTS</span>
-
-            <small>
-                Última atualização: 20/08/2026 14:35:22
-            </small>
-
+            <strong>SCAAR Central</strong>
+            <span>Dashboard Multi-Máquinas</span>
         </div>
-
     </header>
 
-
-    <!-- =====================================
-         CONTEÚDO PRINCIPAL
-    ====================================== -->
-
-    <main class="dashboard-container">
-
-
-        <!-- =================================
-             CARTÕES DE RESUMO
-        ================================== -->
-
-        <section class="summary-cards">
-
-
-            <article class="summary-card">
-
-                <h2>USO DA CPU</h2>
-
-                <strong>42%</strong>
-
-                <p>8 núcleos</p>
-
-            </article>
-
-
-            <article class="summary-card">
-
-                <h2>USO DA RAM</h2>
-
-                <strong>78%</strong>
-
-                <p>12,5 / 16 GB</p>
-
-            </article>
-
-
-            <article class="summary-card">
-
-                <h2>VELOCIDADE DE DOWNLOAD</h2>
-
-                <strong>245 Mbps</strong>
-
-                <p>Último teste</p>
-
-            </article>
-
-
-            <article class="summary-card">
-
-                <h2>VELOCIDADE DE UPLOAD</h2>
-
-                <strong>85 Mbps</strong>
-
-                <p>Último teste</p>
-
-            </article>
-
-
-            <article class="summary-card">
-
-                <h2>PING / JITTER</h2>
-
-                <strong>18 ms / 3 ms</strong>
-
-                <p>Conexão estável</p>
-
-            </article>
-
-
-            <article class="summary-card">
-
-                <h2>STATUS DA REDE</h2>
-
-                <strong>ONLINE</strong>
-
-                <p>Todos os sistemas operacionais</p>
-
-            </article>
-
-        </section>
-
-
-        <!-- =================================
-             DUAS COLUNAS PRINCIPAIS
-        ================================== -->
-
-        <section class="dashboard-columns">
-
-
-            <!-- =================================
-                 COLUNA DE HARDWARE
-            ================================== -->
-
-            <div class="hardware-column">
-
-                <h2 class="section-title">
-                    Monitoramento de Hardware
-                </h2>
-
-
-                <!-- PROCESSADOR -->
-
-                <article class="monitor-card">
-
-                    <div class="card-header">
-
-                        <div>
-
-                            <h3>Processador (CPU)</h3>
-
-                            <p>Intel Core i7-12700K</p>
-
-                        </div>
-
-                        <span>
-                            8 núcleos / 16 threads
-                        </span>
-
-                    </div>
-
-
-                    <div class="cpu-monitoring">
-
-                        <div class="cpu-percentage">
-
-                            <div class="cpu-circle">
-                                42%
-                            </div>
-
-                            <span>Ativo</span>
-
-                        </div>
-
-
-                        <div class="usage-history">
-
-                            <h4>HISTÓRICO DE USO (60S)</h4>
-
-                            <div class="chart-placeholder">
-                                Gráfico de uso da CPU
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-
-                <!-- MEMÓRIA RAM -->
-
-                <article class="monitor-card">
-
-                    <div class="card-header">
-
-                        <h3>Memória do Sistema (RAM)</h3>
-
-                        <span>
-                            DDR4 Dual-Channel
-                        </span>
-
-                    </div>
-
-
-                    <div class="memory-information">
-
-                        <div class="metric-line">
-
-                            <span>
-                                12,5 GB usados / 16,0 GB total
-                            </span>
-
-                            <strong>78%</strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value ram-progress">
-                            </div>
-
-                        </div>
-
-
-                        <div class="memory-details">
-
-                            <div>
-
-                                <span>DISPONÍVEL</span>
-
-                                <strong>3,5 GB</strong>
-
-                            </div>
-
-
-                            <div>
-
-                                <span>CACHE / BUFFERS</span>
-
-                                <strong>1,8 GB</strong>
-
-                            </div>
-
-
-                            <div>
-
-                                <span>ALOCAÇÃO DE SWAP</span>
-
-                                <strong>2,0 GB / 8,0 GB</strong>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-
-                <!-- ARMAZENAMENTO -->
-
-                <article class="monitor-card">
-
-                    <h3>
-                        Armazenamento e Partições
-                    </h3>
-
-
-                    <div class="storage-item">
-
-                        <div class="metric-line">
-
-                            <span>/ (raiz)</span>
-
-                            <strong>
-                                130 GB / 200 GB (65%)
-                            </strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value root-progress">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="storage-item">
-
-                        <div class="metric-line">
-
-                            <span>/home</span>
-
-                            <strong>
-                                215 GB / 500 GB (43%)
-                            </strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value home-progress">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-
-                <!-- TEMPERATURAS -->
-
-                <article class="monitor-card">
-
-                    <h3>
-                        Leituras de Temperatura
-                    </h3>
-
-
-                    <div class="temperature-item">
-
-                        <div class="metric-line">
-
-                            <span>Temperatura da CPU</span>
-
-                            <strong>62°C</strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value cpu-temperature">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="temperature-item">
-
-                        <div class="metric-line">
-
-                            <span>Temperatura da GPU</span>
-
-                            <strong>45°C</strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value gpu-temperature">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="temperature-item">
-
-                        <div class="metric-line">
-
-                            <span>Placa-mãe</span>
-
-                            <strong>38°C</strong>
-
-                        </div>
-
-
-                        <div class="progress-bar">
-
-                            <div class="progress-value motherboard-temperature">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-            </div>
-
-
-            <!-- =================================
-                 COLUNA DE REDE
-            ================================== -->
-
-            <div class="network-column">
-
-                <h2 class="section-title">
-                    Monitoramento de Rede
-                </h2>
-
-
-                <!-- TESTE DE VELOCIDADE -->
-
-                <article class="monitor-card">
-
-                    <div class="card-header">
-
-                        <div>
-
-                            <h3>
-                                Último Teste de Velocidade
-                            </h3>
-
-                            <p>
-                                Servidor: speedtest.net — Nova York
-                            </p>
-
-                        </div>
-
-
-                        <span class="test-status">
-                            APROVADO
-                        </span>
-
-                    </div>
-
-
-                    <div class="network-metrics">
-
-                        <div>
-
-                            <span>DOWNLOAD</span>
-
-                            <strong>245 Mbps</strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>UPLOAD</span>
-
-                            <strong>85 Mbps</strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>PING</span>
-
-                            <strong>18 ms</strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>JITTER</span>
-
-                            <strong>3 ms</strong>
-
-                        </div>
-
-
-                        <div>
-
-                            <span>PERDA DE PACOTES</span>
-
-                            <strong>0,1%</strong>
-
-                        </div>
-
-                    </div>
-
-
-                    <button type="button" class="new-test-button">
-                        ↻ Executar novo teste
-                    </button>
-
-
-                    <div class="monitoring-controls">
-                        <button
-                            type="button"
-                            id="start-monitoring-button"
-                            class="new-test-button"
-                        >
-                            ▶ Iniciar monitoramento
-                        </button>
-                    
-                        <button
-                            type="button"
-                            id="pause-monitoring-button"
-                            disabled
-                        >
-                            ⏸ Pausar monitoramento
-                        </button>
-                    </div>
-
-                    <div class="monitoring-status">
-                        <span class="status-indicator"></span>
-                        <span id="monitoring-status-text">
-                            Monitoramento pausado
-                        </span>
-                    </div>
-
-                </article>
-
-
-                <!-- INTERFACE DE REDE -->
-
-                <article class="monitor-card">
-
-                    <div class="card-header">
-
-                        <div>
-
-                            <h3>
-                                Status da Interface de Rede
-                            </h3>
-
-                            <p>
-                                Ativa: eth0 (Ethernet)
-                            </p>
-
-                        </div>
-
-
-                        <strong>
-                            192.168.1.105
-                        </strong>
-
-                    </div>
-
-
-                    <table class="network-table">
-
-                        <thead>
-
-                            <tr>
-
-                                <th>MÉTRICA</th>
-
-                                <th>VALOR</th>
-
-                            </tr>
-
-                        </thead>
-
-
-                        <tbody>
-
-                            <tr>
-
-                                <td>Pacotes enviados</td>
-
-                                <td>1.245.678</td>
-
-                            </tr>
-
-
-                            <tr>
-
-                                <td>Pacotes recebidos</td>
-
-                                <td>2.345.891</td>
-
-                            </tr>
-
-
-                            <tr>
-
-                                <td>Erros de entrada</td>
-
-                                <td>0</td>
-
-                            </tr>
-
-
-                            <tr>
-
-                                <td>Erros de saída</td>
-
-                                <td>2</td>
-
-                            </tr>
-
-
-                            <tr>
-
-                                <td>Pacotes descartados</td>
-
-                                <td>5</td>
-
-                            </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </article>
-
-            </div>
-
-        </section>
-
+    <main class="dashboard-container" id="all-machines-container">
+        <div id="loading-message" style="text-align: center; padding: 50px; color: #6b7280; font-size: 1.1rem;">
+            Buscando dados das máquinas conectadas...
+        </div>
     </main>
 
-    <script src="script.js"></script>
+    <!-- MODAL DE VERSÃO DO SOFTWARE -->
+    <div class="modal-overlay" id="version-modal" onclick="fecharModalFora(event)">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="version-modal-title">
+            <div class="modal-header">
+                <h3 id="version-modal-title">Sobre o SCAAR</h3>
+                <button type="button" class="modal-close" onclick="fecharModalVersao()" aria-label="Fechar">&times;</button>
+            </div>
+            <ul class="version-list">
+                <li><span>Sistema</span><strong>SCAAR — Monitoramento de Hardware e Rede</strong></li>
+                <li><span>Versão</span><span class="version-badge">v1.2.0</span></li>
+                <li><span>Backend</span><strong>Python / Flask + MariaDB</strong></li>
+                <li><span>Frontend</span><strong>HTML5 / CSS3 / JavaScript (Chart.js)</strong></li>
+                <li><span>Padrão de Erros</span><strong>Catálogo SCAAR + Log Rotativo</strong></li>
+            </ul>
+            <div style="text-align: right;">
+                <button type="button" class="btn-scaar btn-scaar-primary" onclick="fecharModalVersao()">Fechar</button>
+            </div>
+        </div>
+    </div>
 
+    <!-- TEMPLATE OCULTO -->
+    <template id="machine-template">
+        <div class="machine-container" data-host-id="">
+            
+            <!-- BARRA RESUMIDA -->
+            <div class="machine-header-bar" onclick="toggleMachine(this)">
+                <div class="machine-quick-info">
+                    <span class="status-dot"></span>
+                    <strong class="host-name">Carregando Máquina...</strong>
+                    <span class="host-ip">0.0.0.0</span>
+                    <span class="cpu-badge">CPU: <b class="quick-cpu">0%</b></span>
+                    <span class="ram-badge">RAM: <b class="quick-ram">0%</b></span>
+                    <span class="last-updated" style="background: none; font-size: 0.8rem;">Atualizado: --</span>
+                </div>
+                <button class="toggle-btn">Expandir ▼</button>
+            </div>
+
+            <!-- CORPO COMPLETO -->
+            <div class="machine-body">
+                <section class="summary-cards">
+                    <article class="summary-card">
+                        <h2>USO DA CPU</h2><strong class="summary-cpu">0%</strong><p>Ativo</p>
+                    </article>
+                    <article class="summary-card">
+                        <h2>USO DA RAM</h2><strong class="summary-ram">0%</strong><p class="summary-ram-detail">-- / -- GB</p>
+                    </article>
+                    <article class="summary-card">
+                        <h2>VEL. DOWNLOAD</h2><strong class="summary-download">-- Mbps</strong><p>Último teste</p>
+                    </article>
+                    <article class="summary-card">
+                        <h2>VEL. UPLOAD</h2><strong class="summary-upload">-- Mbps</strong><p>Último teste</p>
+                    </article>
+                    <article class="summary-card">
+                        <h2>PING / JITTER</h2><strong class="summary-ping-jitter">-- ms / -- ms</strong><p class="test-status">Status</p>
+                    </article>
+                </section>
+                
+                <section class="dashboard-columns">
+                    <div class="hardware-column">
+                        <article class="monitor-card">
+                            <div class="card-header"><h3>Processamento e Memória</h3><span class="host-os">SO</span></div>
+                            <div class="memory-information" style="margin-top: 20px;">
+                                <div class="metric-line"><span>Uso de RAM</span><strong class="ram-percentage">0%</strong></div>
+                                <div class="progress-bar"><div class="progress-value ram-progress" style="width: 0%;"></div></div>
+                                <div class="metric-line" style="margin-top: 15px;"><span>Uso de CPU</span><strong class="cpu-circle">0%</strong></div>
+                                <div class="progress-bar"><div class="progress-value cpu-progress" style="width: 0%; background: #3b82f6;"></div></div>
+                            </div>
+                        </article>
+                    </div>
+                    
+                    <div class="network-column">
+                        <article class="monitor-card">
+                            <div class="card-header"><div><h3>Métricas de Interface</h3><p class="speedtest-server">Último Teste</p></div></div>
+                            <table class="network-table">
+                                <tbody>
+                                    <tr><td>Erros de entrada (HW)</td><td class="errors-in">0</td></tr>
+                                    <tr><td>Erros de saída (HW)</td><td class="errors-out">0</td></tr>
+                                    <tr><td>Pacotes descartados (Speedtest)</td><td class="packets-loss-interface">0</td></tr>
+                                </tbody>
+                            </table>
+                        </article>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </template>
+
+    <script src="config.js"></script>
+    <script src="script.js?v=5"></script>
+    <script>
+        const dropdown = document.getElementById("sistema-dropdown");
+        const versionModal = document.getElementById("version-modal");
+
+        function toggleDropdown(event) {
+            event.stopPropagation();
+            dropdown.classList.toggle("open");
+        }
+
+        function abrirModalVersao() {
+            dropdown.classList.remove("open");
+            versionModal.classList.add("open");
+        }
+
+        function fecharModalVersao() {
+            versionModal.classList.remove("open");
+        }
+
+        function fecharModalFora(event) {
+            if (event.target === versionModal) {
+                fecharModalVersao();
+            }
+        }
+
+        document.addEventListener("click", () => {
+            dropdown.classList.remove("open");
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                dropdown.classList.remove("open");
+                fecharModalVersao();
+            }
+        });
+    </script>
 </body>
-
 </html>

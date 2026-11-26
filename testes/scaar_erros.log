@@ -1,0 +1,41 @@
+2026-11-25 23:29:03 | ERROR | [SCAAR-NET-001] [Dashboard (/api/estado)] Não foi possível estabelecer comunicação com o servidor de monitoramento. (ocorrido em: 25/11/2026, 23:28:24 | origem: 192.168.0.55)
+2026-11-25 23:32:24 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 192.168.0.55)
+2026-11-25 23:34:36 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 192.168.0.110)
+2026-11-25 23:35:32 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:36:57 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:36:57 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:36:57 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 127.0.0.1)
+2026-11-26 00:36:57 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 127.0.0.1)
+2026-11-26 00:36:57 | ERROR | [SCAAR-API-500] [Logs (/api/logs)] Falha ao ler /tmp/tmp0umn3ybu.log: Permission denied: scaar_erros.log
+2026-11-26 00:36:57 | ERROR | [SCAAR-DB-002] [Estatísticas] Erro ao executar consulta SQL: Unknown column 'erro_simulado'
+2026-11-26 00:36:57 | ERROR | [SCAAR-DB-002] [Testes de Rede (/api/testes-rede)] Erro SQL em /api/testes-rede: Table 'monitoramento.testes_rede_erro' doesn't exist
+2026-11-26 00:36:57 | ERROR | [SCAAR-NET-001] [Dashboard (/api/estado)] Não foi possível estabelecer comunicação com o servidor de monitoramento. (ocorrido em: 25/11/2026 21:00:00 | origem: 127.0.0.1)
+2026-11-26 00:38:08 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:38:08 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:38:08 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 127.0.0.1)
+2026-11-26 00:38:08 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 127.0.0.1)
+2026-11-26 00:38:08 | ERROR | [SCAAR-API-500] [Logs (/api/logs)] Falha ao ler /tmp/tmpsxcb06qd.log: Permission denied: scaar_erros.log
+2026-11-26 00:38:08 | ERROR | [SCAAR-DB-002] [Estatísticas] Erro ao executar consulta SQL: Unknown column 'erro_simulado'
+2026-11-26 00:38:08 | ERROR | [SCAAR-DB-002] [Testes de Rede (/api/testes-rede)] Erro SQL em /api/testes-rede: Table 'monitoramento.testes_rede_erro' doesn't exist
+2026-11-26 00:38:09 | ERROR | [SCAAR-NET-001] [Dashboard (/api/estado)] Não foi possível estabelecer comunicação com o servidor de monitoramento. (ocorrido em: 25/11/2026 21:00:00 | origem: 127.0.0.1)
+2026-11-26 00:48:27 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 192.168.0.55)
+2026-11-26 00:48:27 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:48:27 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:48:27 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 192.168.0.55)
+2026-11-26 00:48:27 | ERROR | [SCAAR-NET-001] [Executor de Testes (/api/estado)] Simulação de falha de conexão com a API registrada pelo navegador. (ocorrido em: 26/11/2026, 00:48:27 | origem: 192.168.0.55)
+2026-11-26 00:50:02 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 192.168.0.55)
+2026-11-26 00:50:02 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:50:02 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:50:02 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 192.168.0.55)
+2026-11-26 00:50:02 | ERROR | [SCAAR-NET-001] [Executor de Testes (/api/estado)] Simulação de falha de conexão com a API registrada pelo navegador. (ocorrido em: 26/11/2026, 00:50:02 | origem: 192.168.0.55)
+2026-11-26 00:51:10 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 192.168.0.55)
+2026-11-26 00:51:10 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:51:10 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:51:10 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 192.168.0.55)
+2026-11-26 00:51:12 | ERROR | [SCAAR-NET-001] [Simulador (/api/estado)] Simulação de queda de conexão detectada (timed out). (ocorrido em: 26/11/2026 00:51:12 | origem: 192.168.0.55)
+2026-11-26 00:51:23 | ERROR | [SCAAR-API-404] [Rota (/api/teste-invalido)] Rota não encontrada: GET /api/teste-invalido (origem: 192.168.0.55)
+2026-11-26 00:51:23 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Parâmetros ausentes: inicio=None, fim=None
+2026-11-26 00:51:23 | ERROR | [SCAAR-API-400] [Estatísticas (/api/estatisticas)] Formato de data inválido: inicio=2026-99-99, fim=2026-11-25
+2026-11-26 00:51:23 | ERROR | [SCAAR-API-405] [Rota (/api/estado)] Método não permitido: POST /api/estado (origem: 192.168.0.55)
+2026-11-26 00:51:26 | ERROR | [SCAAR-NET-001] [Simulador (/api/estado)] Simulação de queda de conexão detectada (timed out). (ocorrido em: 26/11/2026 00:51:26 | origem: 192.168.0.55)
+2026-11-26 01:21:39 | ERROR | [SCAAR-NET-001] [Dashboard (/api/estado)] Não foi possível estabelecer comunicação com o servidor de monitoramento. (ocorrido em: 26/11/2026, 01:17:21 | origem: 192.168.0.55)

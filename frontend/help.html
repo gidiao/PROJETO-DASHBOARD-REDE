@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajuda &amp; Códigos de Erro - SCAAR</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .help-intro {
+            margin-bottom: 24px;
+            color: #4b5563;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .help-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 28px;
+        }
+        .help-card {
+            background: #ffffff;
+            border: 1px solid #d4d4d9;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .help-card h3 {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #111111;
+        }
+        .help-card p {
+            font-size: 13px;
+            color: #4b5563;
+            line-height: 1.55;
+            margin-bottom: 10px;
+        }
+        .help-card ul {
+            padding-left: 18px;
+            font-size: 13px;
+            color: #374151;
+            line-height: 1.6;
+        }
+        .help-table-wrapper {
+            background: #ffffff;
+            border: 1px solid #d4d4d9;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin-bottom: 28px;
+        }
+        .help-table th:last-child,
+        .help-table td:last-child {
+            text-align: left;
+            font-weight: 400;
+        }
+        .help-table td {
+            vertical-align: top;
+            line-height: 1.5;
+        }
+        .sev-critica { color: #b91c1c; font-weight: 700; }
+        .sev-alta { color: #c2410c; font-weight: 700; }
+        .sev-media { color: #b45309; font-weight: 700; }
+        .sev-baixa { color: #4b5563; font-weight: 700; }
+
+        @media (max-width: 900px) {
+            .help-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="main-header">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <h1>SCAAR</h1>
+        </div>
+
+        <nav class="main-navigation">
+            <a href="index.html">Dashboard</a>
+            <a href="historico.html">Histórico &amp; Análise</a>
+            <a href="logs.html">Logs de Erro</a>
+            <a href="help.html" class="active">Ajuda (Help)</a>
+        </nav>
+
+        <div class="computer-information">
+            <strong>SCAAR Central</strong>
+            <span>Documentação &amp; Suporte</span>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h2 class="section-title">Central de Ajuda — SCAAR</h2>
+        <p class="help-intro">
+            O <strong>SCAAR</strong> é um sistema cliente-servidor de monitoramento de hardware e rede. Os agentes instalados nas máquinas coletam periodicamente métricas de CPU, memória RAM, erros de interface e testes de velocidade, enviando os dados ao banco MariaDB para visualização em tempo real e análise histórica.
+        </p>
+
+        <!-- Funcionalidades -->
+        <h3 class="section-title" style="font-size: 16px;">1. Funcionalidades da Ferramenta</h3>
+        <section class="help-grid">
+            <article class="help-card">
+                <h3>Dashboard Multi-Máquinas</h3>
+                <p>Exibe em tempo real todas as máquinas que reportaram métricas no último minuto, com atualização automática a cada 10 segundos.</p>
+                <ul>
+                    <li>Cartões expansíveis por máquina (IP, SO e horário da última coleta).</li>
+                    <li>Alertas visuais automáticos nos indicadores de CPU e RAM (amarelo ≥ 80%, vermelho ≥ 95%).</li>
+                    <li>Métricas de Download, Upload, Ping/Jitter e erros de interface de rede.</li>
+                </ul>
+            </article>
+
+            <article class="help-card">
+                <h3>Histórico &amp; Análise Estatística</h3>
+                <p>Agrupa os dados coletados por hora dentro de um período selecionado e gera diagnósticos automatizados de saúde.</p>
+                <ul>
+                    <li>Filtros combinados por data início/fim, máquina e status/diagnóstico.</li>
+                    <li>Gráfico temporal interativo (média de CPU, RAM e Ping) ao selecionar uma máquina.</li>
+                    <li>Diagnósticos: Normal, Gargalo de CPU (≥ 85%), Esgotamento de RAM (≥ 85%), Latência Crítica (≥ 150 ms), Jitter Alto (≥ 30 ms), Perda de Pacotes e Erros na Interface.</li>
+                </ul>
+            </article>
+
+            <article class="help-card">
+                <h3>Logs de Erro &amp; Auditoria</h3>
+                <p>Centraliza as falhas reais registradas pelo servidor no arquivo rotativo <code>scaar_erros.log</code> para diagnóstico e evidência de testes.</p>
+                <ul>
+                    <li>Cartões de resumo com total de ocorrências, erros de banco, erros de API e último registro.</li>
+                    <li>Filtro dinâmico pelos códigos de erro salvos e busca livre por módulo ou detalhe.</li>
+                    <li>Botão de download direto do arquivo <code>.log</code> completo.</li>
+                </ul>
+            </article>
+        </section>
+
+        <!-- Catálogo de Códigos de Erro -->
+        <h3 class="section-title" style="font-size: 16px;">2. Catálogo de Códigos de Erro e Possíveis Causas</h3>
+        <section class="help-table-wrapper">
+            <table class="network-table help-table">
+                <thead>
+                    <tr>
+                        <th>CÓDIGO</th>
+                        <th>MÓDULO AFETADO</th>
+                        <th>SEVERIDADE</th>
+                        <th>CAUSA PROVÁVEL</th>
+                        <th>POSSÍVEL SOLUÇÃO</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><span class="log-code-badge log-code-net">SCAAR-NET-001</span></td>
+                        <td>Dashboard, Histórico e Logs (Frontend)</td>
+                        <td><span class="sev-critica">Crítica</span></td>
+                        <td>Navegador não consegue alcançar a API (<code>Failed to fetch</code>). O serviço <code>api.py</code> está parado, o IP/porta em <code>config.js</code> está incorreto ou há bloqueio de rede/firewall.</td>
+                        <td>Confirmar se <code>api.py</code> está rodando na porta 5000 da Raspberry Pi, validar o IP em <code>config.js</code> e testar o acesso direto à URL da API.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-db">SCAAR-DB-001</span></td>
+                        <td>Backend (<code>database.py</code>, <code>api.py</code>, <code>estat.py</code>)</td>
+                        <td><span class="sev-critica">Crítica</span></td>
+                        <td>Falha ao abrir conexão com o banco de dados MariaDB. Serviço parado, credenciais inválidas ou endereço de host incorreto.</td>
+                        <td>Verificar o serviço MariaDB na Raspberry Pi (<code>systemctl status mariadb</code>) e conferir host, usuário e senha em <code>database.py</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-db">SCAAR-DB-002</span></td>
+                        <td>Consultas SQL (<code>/api/estado</code>, <code>/api/testes-rede</code>, <code>/api/estatisticas</code>)</td>
+                        <td><span class="sev-alta">Alta</span></td>
+                        <td>Erro durante a execução de uma consulta SQL (tabela/coluna ausente, tipo de dado incompatível ou queda de conexão durante a query).</td>
+                        <td>Consultar o detalhe técnico na aba <strong>Logs de Erro</strong> e validar a estrutura das tabelas <code>hosts</code>, <code>metricas_hardware</code> e <code>testes_rede</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-api">SCAAR-API-400</span></td>
+                        <td>Estatísticas (<code>/api/estatisticas</code>)</td>
+                        <td><span class="sev-media">Média</span></td>
+                        <td>Requisição enviada sem os parâmetros obrigatórios <code>inicio</code> e <code>fim</code>, ou com datas fora do formato <code>AAAA-MM-DD</code>.</td>
+                        <td>Preencher ambas as datas corretamente no filtro de período antes de realizar a busca.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-api">SCAAR-API-404</span></td>
+                        <td>Rotas <code>/api/*</code></td>
+                        <td><span class="sev-media">Média</span></td>
+                        <td>Tentativa de acesso a um endpoint inexistente na API.</td>
+                        <td>Conferir o caminho da rota chamada pelo frontend ou script em relação às rotas declaradas em <code>api.py</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-api">SCAAR-API-405</span></td>
+                        <td>Rotas <code>/api/*</code></td>
+                        <td><span class="sev-baixa">Baixa</span></td>
+                        <td>Método HTTP incompatível com a rota (ex.: envio de <code>POST</code> ou <code>DELETE</code> em uma rota configurada apenas para <code>GET</code>).</td>
+                        <td>Ajustar a requisição para utilizar o método HTTP suportado pelo endpoint.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-api">SCAAR-API-500</span></td>
+                        <td>Servidor Flask (<code>api.py</code> / <code>/api/logs</code>)</td>
+                        <td><span class="sev-critica">Crítica</span></td>
+                        <td>Exceção interna inesperada no código Python durante o processamento da requisição ou falha ao ler o arquivo <code>scaar_erros.log</code>.</td>
+                        <td>Inspecionar o registro correspondente na aba <strong>Logs de Erro</strong> ou no terminal da Raspberry Pi pelo horário da ocorrência.</td>
+                    </tr>
+                    <tr>
+                        <td><span class="log-code-badge log-code-default">SCAAR-UI-001</span></td>
+                        <td>Filtros em <code>historico.html</code></td>
+                        <td><span class="sev-baixa">Baixa</span></td>
+                        <td>Botão <strong>Buscar Dados</strong> acionado sem preencher Data Início ou Data Fim no calendário.</td>
+                        <td>Selecionar ambas as datas no filtro e clicar novamente em <strong>Buscar Dados</strong>.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+    </main>
+
+</body>
+</html>

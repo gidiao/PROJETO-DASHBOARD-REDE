@@ -1,9 +1,13 @@
+import logging
 import mysql.connector
 from mysql.connector import Error
 
+logger = logging.getLogger("scaar")
+
+
 class Database:
     def __init__(self):
-        self.host = '192.168.0.110'
+        self.host = '127.0.0.1'
         self.user = 'admin'
         self.password = '123456'
         self.database = 'monitoramento'
@@ -12,12 +16,15 @@ class Database:
     def conectar(self):
         try:
             self.conexao = mysql.connector.connect(
-                host=self.host, user=self.user,
-                password=self.password, database=self.database
+                host=self.host,
+                user=self.user,
+                password=self.password,
+                database=self.database
             )
             return self.conexao
         except Error as e:
-            print(f"Erro ao conectar no MariaDB: {e}")
+            logger.error(f"[SCAAR-DB-001] [Database] Erro ao conectar no MariaDB ({self.host}): {e}")
+            self.conexao = None
             return None
 
     def fechar(self):

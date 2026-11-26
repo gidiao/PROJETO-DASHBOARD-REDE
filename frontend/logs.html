@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs de Erro &amp; Diagnóstico - SCAAR</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header class="main-header">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <h1>SCAAR</h1>
+        </div>
+
+        <nav class="main-navigation">
+            <a href="index.html">Dashboard</a>
+            <a href="historico.html">Histórico &amp; Análise</a>
+            <a href="logs.html" class="active">Logs de Erro</a>
+        </nav>
+
+        <div class="computer-information">
+            <strong>SCAAR Central</strong>
+            <span>Auditoria &amp; Diagnóstico</span>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h2 class="section-title">Registro de Logs de Erro (scaar_erros.log)</h2>
+
+        <!-- Cartões de Resumo -->
+        <section class="logs-summary-cards">
+            <article class="summary-card">
+                <h2>TOTAL DE OCORRÊNCIAS</h2>
+                <strong id="stat-total">0</strong>
+                <p>Registros carregados</p>
+            </article>
+            <article class="summary-card">
+                <h2>ERROS DE BANCO (DB)</h2>
+                <strong id="stat-db">0</strong>
+                <p>SCAAR-DB-001 / 002</p>
+            </article>
+            <article class="summary-card">
+                <h2>ERROS DE API</h2>
+                <strong id="stat-api">0</strong>
+                <p>SCAAR-API-400 / 404 / 405 / 500</p>
+            </article>
+            <article class="summary-card">
+                <h2>ÚLTIMO REGISTRO</h2>
+                <strong id="stat-ultimo" style="font-size: 16px; line-height: 1.4;">—</strong>
+                <p id="stat-ultimo-codigo">Sem ocorrências</p>
+            </article>
+        </section>
+
+        <!-- Barra de Filtros e Ações -->
+        <section class="logs-toolbar">
+            <div class="logs-toolbar-group">
+                <label for="filtro-codigo">Código:</label>
+                <select id="filtro-codigo" onchange="aplicarFiltros()">
+                    <option value="TODOS">Todos os Códigos</option>
+                </select>
+
+                <label for="filtro-busca">Buscar:</label>
+                <input type="text" id="filtro-busca" placeholder="Filtrar por módulo ou detalhe..." oninput="aplicarFiltros()">
+            </div>
+
+            <div class="logs-toolbar-group">
+                <button type="button" class="btn-scaar btn-scaar-primary" onclick="carregarLogs()">Atualizar</button>
+                <a id="btn-download-log" href="#" class="btn-scaar btn-scaar-secondary">Baixar .log</a>
+            </div>
+        </section>
+
+        <!-- Área de Erro Padronizada -->
+        <div id="logs-error-container"></div>
+
+        <!-- Tabela de Logs -->
+        <section class="logs-table-wrapper">
+            <table class="network-table logs-table">
+                <thead>
+                    <tr>
+                        <th>DATA / HORA</th>
+                        <th>CÓDIGO</th>
+                        <th>MÓDULO</th>
+                        <th>NÍVEL</th>
+                        <th>DETALHE TÉCNICO</th>
+                    </tr>
+                </thead>
+                <tbody id="logs-table-body">
+                    <tr>
+                        <td colspan="5" class="logs-empty-state">Carregando registros de log...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+    </main>
+
+    <script src="config.js"></script>
+    <script>
+        const API_BASE_URL = (window.SCAAR_API_BASE_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
+        const logsTableBody = document.getElementById("logs-table-body");
+        const errorContainer = document.getElementById("logs-error-container");
+        const downloadBtn = document.getElementById("btn-download-log");
+
+        const DESCRICOES_CODIGOS = {
+            "SCAAR-DB-001": "Conexão Banco",
+            "SCAAR-DB-002": "Consulta SQL",
+            "SCAAR-API-400": "Parâmetros Inválidos",
+            "SCAAR-API-404": "Rota Inexistente",
+            "SCAAR-API-405": "Método Não Permitido",
+            "SCAAR-API-500": "Erro Interno",
+            "SCAAR-NET-001": "Conexão API"
+        };
+
+        let todosOsLogs = [];
+
+        downloadBtn.href = `${API_BASE_URL}/api/logs/download`;
+
+        function escaparHtml(texto) {
+            return String(texto)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function formatarDataBr(valor) {
+            if (!valor || valor === "--") return "--";
+            const data = new Date(String(valor).replace(" ", "T"));
+            return Number.isNaN(data.getTime()) ? valor : data.toLocaleString("pt-BR");
+        }
+
+        function classeBadgeCodigo(codigo) {
+            if (codigo.startsWith("SCAAR-DB-")) return "log-code-db";
+            if (codigo.startsWith("SCAAR-API-")) return "log-code-api";
+            if (codigo.startsWith("SCAAR-NET-")) return "log-code-net";
+            return "log-code-default";
+        }
+
+        function exibirErroLogs(infoErro) {
+            errorContainer.innerHTML = `
+                <div class="error-box" role="alert">
+                    <div class="error-box-header">
+                        <h3 class="error-box-title">${escaparHtml(infoErro.titulo)}</h3>
+                        <span class="error-code-pill">${escaparHtml(infoErro.codigo)}</span>
+                    </div>
+                    <p class="error-box-message">${escaparHtml(infoErro.mensagem)}</p>
+                    <p class="error-box-hint">Verifique se o servidor de monitoramento está ativo na rede e clique em Atualizar.</p>
+                    <div class="error-box-meta">
+                        <span><strong>Módulo:</strong> ${escaparHtml(infoErro.modulo)}</span>
+                        <span><strong>Horário:</strong> ${escaparHtml(infoErro.horario)}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function atualizarDropdownCodigos(logs) {
+            const select = document.getElementById("filtro-codigo");
+            const valorAtual = select.value;
+            const contagem = {};
+
+            logs.forEach(item => {
+                const cod = item.codigo || "SCAAR-API-500";
+                contagem[cod] = (contagem[cod] || 0) + 1;
+            });
+
+            const codigosOrdenados = Object.keys(contagem).sort();
+            select.innerHTML = `<option value="TODOS">Todos os Códigos (${logs.length})</option>`;
+
+            codigosOrdenados.forEach(cod => {
+                const option = document.createElement("option");
+                option.value = cod;
+                const desc = DESCRICOES_CODIGOS[cod] ? ` — ${DESCRICOES_CODIGOS[cod]}` : "";
+                option.textContent = `${cod}${desc} (${contagem[cod]})`;
+                select.appendChild(option);
+            });
+
+            if (codigosOrdenados.includes(valorAtual)) {
+                select.value = valorAtual;
+            }
+        }
+
+        function atualizarResumo(logs) {
+            const total = logs.length;
+            const totalDb = logs.filter(l => l.codigo.startsWith("SCAAR-DB-")).length;
+            const totalApi = logs.filter(l => l.codigo.startsWith("SCAAR-API-")).length;
+
+            document.getElementById("stat-total").textContent = total;
+            document.getElementById("stat-db").textContent = totalDb;
+            document.getElementById("stat-api").textContent = totalApi;
+
+            if (total > 0) {
+                document.getElementById("stat-ultimo").textContent = formatarDataBr(logs[0].data_hora);
+                document.getElementById("stat-ultimo-codigo").textContent = logs[0].codigo;
+            } else {
+                document.getElementById("stat-ultimo").textContent = "—";
+                document.getElementById("stat-ultimo-codigo").textContent = "Sem ocorrências";
+            }
+        }
+
+        function renderizarTabela(logs) {
+            if (!logs.length) {
+                logsTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="logs-empty-state">
+                            Nenhum registro de erro encontrado para os filtros selecionados.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            logsTableBody.innerHTML = logs.map(item => `
+                <tr>
+                    <td class="log-timestamp">${escaparHtml(formatarDataBr(item.data_hora))}</td>
+                    <td>
+                        <span class="log-code-badge ${classeBadgeCodigo(item.codigo)}">
+                            ${escaparHtml(item.codigo)}
+                        </span>
+                    </td>
+                    <td>${escaparHtml(item.modulo)}</td>
+                    <td>
+                        <span class="log-level-badge ${item.nivel === "ERROR" ? "log-level-error" : ""}">
+                            ${escaparHtml(item.nivel)}
+                        </span>
+                    </td>
+                    <td class="log-message-cell">${escaparHtml(item.mensagem)}</td>
+                </tr>
+            `).join("");
+        }
+
+        function aplicarFiltros() {
+            const codigoSelecionado = document.getElementById("filtro-codigo").value;
+            const termoBusca = document.getElementById("filtro-busca").value.trim().toLowerCase();
+
+            const filtrados = todosOsLogs.filter(item => {
+                const matchCodigo = codigoSelecionado === "TODOS" || item.codigo === codigoSelecionado;
+                const matchTexto = !termoBusca
+                    || item.mensagem.toLowerCase().includes(termoBusca)
+                    || item.modulo.toLowerCase().includes(termoBusca)
+                    || item.codigo.toLowerCase().includes(termoBusca);
+                return matchCodigo && matchTexto;
+            });
+
+            renderizarTabela(filtrados);
+        }
+
+        async function carregarLogs() {
+            errorContainer.innerHTML = "";
+            logsTableBody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="logs-empty-state">Carregando registros de log...</td>
+                </tr>
+            `;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/logs?limite=200`, { cache: "no-store" });
+
+                if (!response.ok) {
+                    let erroServidor = null;
+                    try {
+                        erroServidor = await response.json();
+                    } catch (_) {
+                        erroServidor = null;
+                    }
+
+                    throw {
+                        codigo: (erroServidor && erroServidor.codigo) || `SCAAR-API-${response.status}`,
+                        titulo: (erroServidor && erroServidor.titulo) || "Falha ao carregar logs",
+                        mensagem: (erroServidor && erroServidor.mensagem) || "O servidor retornou uma resposta inesperada.",
+                        modulo: (erroServidor && erroServidor.modulo) || "Logs (/api/logs)",
+                        horario: (erroServidor && erroServidor.horario) || new Date().toLocaleString("pt-BR")
+                    };
+                }
+
+                const payload = await response.json();
+                todosOsLogs = Array.isArray(payload.logs) ? payload.logs : [];
+                atualizarResumo(todosOsLogs);
+                atualizarDropdownCodigos(todosOsLogs);
+                aplicarFiltros();
+
+            } catch (error) {
+                const infoErro = (error && error.codigo) ? error : {
+                    codigo: "SCAAR-NET-001",
+                    titulo: "Conexão interrompida",
+                    mensagem: "Não foi possível estabelecer comunicação com o servidor de monitoramento para consultar os logs.",
+                    modulo: "Logs (/api/logs)",
+                    horario: new Date().toLocaleString("pt-BR")
+                };
+
+                console.error(`[${infoErro.codigo}] Falha em ${infoErro.modulo} às ${infoErro.horario}:`, error);
+                exibirErroLogs(infoErro);
+                todosOsLogs = [];
+                atualizarResumo([]);
+                atualizarDropdownCodigos([]);
+                logsTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="logs-empty-state">Não foi possível consultar o arquivo de logs.</td>
+                    </tr>
+                `;
+            }
+        }
+
+        carregarLogs();
+    </script>
+</body>
+</html>

@@ -40,16 +40,22 @@ class HostModel:
         self.db.conexao.commit()
         cursor.close()
 
+
 class MetricaHardwareModel:
     def __init__(self, db: Database):
         self.db = db
 
-    def criar(self, id_host, cpu, mem_total, mem_usada, data_hora):
+    def criar(self, id_host, cpu, mem_total, mem_usada, pacotes_enviados, pacotes_recebidos, erros_in, erros_out, data_hora):
         cursor = self.db.conexao.cursor()
-        sql = "INSERT INTO metricas_hardware (id_host, cpu_percentual, memoria_total_mb, memoria_usada_mb, erros_rede_in, erros_rede_out, data_hora_coleta) VALUES (%s, %s, %s, %s, 0, 0, %s)"
-        cursor.execute(sql, (id_host, cpu, mem_total, mem_usada, data_hora))
+        # Assume que as colunas 'pacotes_enviados' e 'pacotes_recebidos' foram criadas no banco de dados.
+        sql = """INSERT INTO metricas_hardware 
+                 (id_host, cpu_percentual, memoria_total_mb, memoria_usada_mb, 
+                  pacotes_enviados, pacotes_recebidos, erros_rede_in, erros_rede_out, data_hora_coleta) 
+                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"""
+        cursor.execute(sql, (id_host, cpu, mem_total, mem_usada, pacotes_enviados, pacotes_recebidos, erros_in, erros_out, data_hora))
         self.db.conexao.commit()
         cursor.close()
+
 
 class TesteRedeModel:
     def __init__(self, db: Database):

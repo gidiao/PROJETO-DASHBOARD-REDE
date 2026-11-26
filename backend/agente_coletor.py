@@ -10,7 +10,7 @@ import logging
 from database import Database
 from models import HostModel, MetricaHardwareModel, TesteRedeModel
 
-# Configuração de logging substituindo a View
+# Configuração de logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - [%(levelname)s] - %(message)s')
 
 class AgenteController:
@@ -102,10 +102,18 @@ class AgenteController:
                 mem = psutil.virtual_memory()
                 mem_total = mem.total / (1024 * 1024)
                 mem_usada = mem.used / (1024 * 1024)
+                
+                # Coleta da interface de rede local
+                net_io = psutil.net_io_counters()
+                pacotes_enviados = net_io.packets_sent
+                pacotes_recebidos = net_io.packets_recv
+                erros_in = net_io.errin
+                erros_out = net_io.errout
+
                 data_hora = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-                self.hw_model.criar(self.id_host, cpu, mem_total, mem_usada, data_hora)
-                logging.info(f"Hardware -> CPU: {cpu}% | Memória: {mem_usada:.0f}MB")
+                self.hw_model.criar(self.id_host, cpu, mem_total, mem_usada, pacotes_enviados, pacotes_recebidos, erros_in, erros_out, data_hora)
+                logging.info(f"Hardware -> CPU: {cpu}% | Memória: {mem_usada:.0f}MB | Pacotes Tx/Rx: {pacotes_enviados}/{pacotes_recebidos} | Erros Tx/Rx: {erros_out}/{erros_in}")
                 
                 contador_ciclos += 1
                 time.sleep(5)

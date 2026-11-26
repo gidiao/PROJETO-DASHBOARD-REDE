@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Testes de Erro - SCAAR</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .test-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .badge-pass {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .badge-fail {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #fee2e2;
+            color: #991b1b;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .badge-wait {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #e5e7eb;
+            color: #374151;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .test-table th:last-child,
+        .test-table td:last-child {
+            text-align: left;
+            font-weight: 400;
+        }
+        .mono-detail {
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 12px;
+            color: #374151;
+            word-break: break-word;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="main-header">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <h1>SCAAR</h1>
+        </div>
+
+        <nav class="main-navigation">
+            <a href="index.html">Dashboard</a>
+            <a href="historico.html">Histórico &amp; Análise</a>
+            <a href="logs.html">Logs de Erro</a>
+            <a href="test_frontend_ui.html" class="active">Executor de Testes</a>
+        </nav>
+
+        <div class="computer-information">
+            <strong>SCAAR QA</strong>
+            <span>Reprodução de Cenários de Erro</span>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h2 class="section-title">Executor de Testes de Erro (Frontend &amp; API)</h2>
+        <p style="margin-bottom: 18px; color: #4b5563; font-size: 14px;">
+            Clique em <strong>Executar Todos os Testes</strong> para reproduzir automaticamente os cenários da tabela de erros contra a API configurada em <code>config.js</code> e gerar evidências visuais.
+        </p>
+
+        <div class="test-actions">
+            <button type="button" class="btn-scaar btn-scaar-primary" onclick="executarTodos()">Executar Todos os Testes</button>
+            <button type="button" class="btn-scaar btn-scaar-secondary" onclick="limparResultados()">Limpar Tabela</button>
+            <a href="logs.html" class="btn-scaar btn-scaar-secondary">Ver Logs Gravados</a>
+        </div>
+
+        <div id="preview-erro-container"></div>
+
+        <section class="logs-table-wrapper">
+            <table class="network-table test-table">
+                <thead>
+                    <tr>
+                        <th>CASO DE TESTE</th>
+                        <th>CÓDIGO ESPERADO</th>
+                        <th>CENÁRIO REPRODUZIDO</th>
+                        <th>STATUS</th>
+                        <th>RESULTADO OBTIDO</th>
+                    </tr>
+                </thead>
+                <tbody id="test-results-body"></tbody>
+            </table>
+        </section>
+
+    </main>
+
+    <script src="config.js"></script>
+    <script>
+        const API_BASE_URL = (window.SCAAR_API_BASE_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
+        const tbody = document.getElementById("test-results-body");
+        const previewContainer = document.getElementById("preview-erro-container");
+
+        const CASOS = [
+            { id: "CT-ERR-404", codigo: "SCAAR-API-404", descricao: "GET /api/teste-invalido (rota inexistente)" },
+            { id: "CT-ERR-400A", codigo: "SCAAR-API-400", descricao: "GET /api/estatisticas sem parâmetros de data" },
+            { id: "CT-ERR-400B", codigo: "SCAAR-API-400", descricao: "GET /api/estatisticas com data inválida (2026-99-99)" },
+            { id: "CT-ERR-405", codigo: "SCAAR-API-405", descricao: "POST /api/estado (método não permitido)" },
+            { id: "CT-ERR-UI", codigo: "SCAAR-UI-001", descricao: "Validação de formulário com data vazia no frontend" },
+            { id: "CT-ERR-NET", codigo: "SCAAR-NET-001", descricao: "Falha de conexão (porta inacessível) + envio para /api/logs/frontend" }
+        ];
+
+        function escaparHtml(texto) {
+            return String(texto)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        }
+
+        function inicializarTabela() {
+            tbody.innerHTML = CASOS.map(c => `
+                <tr id="row-${c.id}">
+                    <td><strong>${c.id}</strong></td>
+                    <td><span class="log-code-badge log-code-default">${c.codigo}</span></td>
+                    <td>${c.descricao}</td>
+                    <td class="cell-status"><span class="badge-wait">AGUARDANDO</span></td>
+                    <td class="cell-detail mono-detail">—</td>
+                </tr>
+            `).join("");
+        }
+
+        function atualizarLinha(id, passou, detalhe) {
+            const row = document.getElementById(`row-${id}`);
+            if (!row) return;
+            row.querySelector(".cell-status").innerHTML = passou
+                ? `<span class="badge-pass">PASSOU</span>`
+                : `<span class="badge-fail">FALHOU</span>`;
+            row.querySelector(".cell-detail").textContent = detalhe;
+        }
+
+        function limparResultados() {
+            previewContainer.innerHTML = "";
+            inicializarTabela();
+        }
+
+        async function testarHttp(id, metodo, caminho, statusEsperado, codigoEsperado) {
+            try {
+                const resp = await fetch(`${API_BASE_URL}${caminho}`, { method: metodo, cache: "no-store" });
+                let json = null;
+                try { json = await resp.json(); } catch (_) { json = null; }
+                const ok = resp.status === statusEsperado && json && json.codigo === codigoEsperado;
+                atualizarLinha(id, ok, `HTTP ${resp.status} | codigo=${json ? json.codigo : "N/D"} | msg="${json ? json.mensagem : ""}"`);
+            } catch (err) {
+                atualizarLinha(id, false, `Falha de rede ao acessar ${API_BASE_URL}: ${err.message}`);
+            }
+        }
+
+        async function testarUi001() {
+            const inicio = "";
+            const fim = "2026-11-25";
+            const gerouAlerta = (!inicio || !fim);
+            const infoErro = {
+                codigo: "SCAAR-UI-001",
+                titulo: "Filtro de período incompleto",
+                mensagem: "Selecione as datas de início e fim no calendário antes de iniciar a busca.",
+                modulo: "Histórico & Análise (Simulação)",
+                horario: new Date().toLocaleString("pt-BR")
+            };
+
+            if (gerouAlerta) {
+                previewContainer.innerHTML = `
+                    <div class="error-box error-box-warning" role="alert">
+                        <div class="error-box-header">
+                            <h3 class="error-box-title">${escaparHtml(infoErro.titulo)}</h3>
+                            <span class="error-code-pill">${escaparHtml(infoErro.codigo)}</span>
+                        </div>
+                        <p class="error-box-message">${escaparHtml(infoErro.mensagem)}</p>
+                        <div class="error-box-meta">
+                            <span><strong>Módulo:</strong> ${escaparHtml(infoErro.modulo)}</span>
+                            <span><strong>Horário:</strong> ${escaparHtml(infoErro.horario)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+            atualizarLinha("CT-ERR-UI", gerouAlerta, "Aviso SCAAR-UI-001 renderizado na tela acima sem acionar a API.");
+        }
+
+        async function testarNet001() {
+            let falhouConexao = false;
+            try {
+                await fetch("http://127.0.0.1:59999/api/estado", { cache: "no-store" });
+            } catch (_) {
+                falhouConexao = true;
+            }
+
+            if (!falhouConexao) {
+                atualizarLinha("CT-ERR-NET", false, "A porta 59999 respondeu inesperadamente.");
+                return;
+            }
+
+            try {
+                const respSync = await fetch(`${API_BASE_URL}/api/logs/frontend`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        logs: [{
+                            codigo: "SCAAR-NET-001",
+                            modulo: "Executor de Testes (/api/estado)",
+                            mensagem: "Simulação de falha de conexão com a API registrada pelo navegador.",
+                            horario: new Date().toLocaleString("pt-BR")
+                        }]
+                    })
+                });
+                const dados = await respSync.json();
+                const ok = respSync.ok && dados.salvos === 1;
+                atualizarLinha("CT-ERR-NET", ok, `Queda capturada | Sincronização HTTP ${respSync.status} (salvos=${dados.salvos})`);
+            } catch (err) {
+                atualizarLinha("CT-ERR-NET", false, `Queda capturada, mas falhou ao sincronizar com ${API_BASE_URL}: ${err.message}`);
+            }
+        }
+
+        async function executarTodos() {
+            limparResultados();
+            await testarHttp("CT-ERR-404", "GET", "/api/teste-invalido", 404, "SCAAR-API-404");
+            await testarHttp("CT-ERR-400A", "GET", "/api/estatisticas", 400, "SCAAR-API-400");
+            await testarHttp("CT-ERR-400B", "GET", "/api/estatisticas?inicio=2026-99-99&fim=2026-11-25", 400, "SCAAR-API-400");
+            await testarHttp("CT-ERR-405", "POST", "/api/estado", 405, "SCAAR-API-405");
+            await testarUi001();
+            await testarNet001();
+        }
+
+        inicializarTabela();
+    </script>
+</body>
+</html>

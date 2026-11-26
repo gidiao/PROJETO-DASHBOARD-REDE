@@ -4,19 +4,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Histórico & Análise - SCAAR</title>
-
+    <title>Histórico &amp; Análise Estatística - SCAAR</title>
     <link rel="stylesheet" href="style.css">
-    
-    <!-- Importando a biblioteca Chart.js para os gráficos -->
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .filter-container {
+            display: flex; gap: 15px; margin-bottom: 20px; align-items: center;
+            background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #e3e3e6; flex-wrap: wrap;
+        }
+        .filter-group { display: flex; align-items: center; gap: 8px; }
+        .filter-container input, .filter-container select {
+            padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit;
+        }
+        .filter-container button {
+            padding: 8px 16px; background: #3b82f6; color: white; border: none;
+            border-radius: 4px; cursor: pointer; font-weight: bold; transition: background 0.2s;
+        }
+        .filter-container button:hover { background: #2563eb; }
+        .status-normal { color: #22c55e; font-weight: bold; }
+        .status-alerta { color: #f59e0b; font-weight: bold; }
+        .status-critico { color: #ef4444; font-weight: bold; }
+    </style>
 </head>
 
 <body>
 
     <header class="main-header">
-
         <div class="brand">
             <div class="brand-icon">S</div>
             <h1>SCAAR</h1>
@@ -24,53 +38,74 @@
 
         <nav class="main-navigation">
             <a href="index.html">Dashboard</a>
-            <a href="historico.html" class="active">
-                Histórico &amp; Análise
-            </a>
+            <a href="historico.html" class="active">Histórico &amp; Análise</a>
+            <a href="logs.html">Logs de Erro</a>
         </nav>
 
         <div class="computer-information">
-            <strong id="host-name">Carregando host...</strong>
-            <span id="host-os">Aguardando dados...</span>
+            <strong id="host-name">SCAAR Central</strong>
+            <span id="host-os">Módulo de Análise Histórica</span>
         </div>
-
     </header>
 
     <main class="dashboard-container">
 
-        <h2 class="section-title">
-            Histórico &amp; Análise
-        </h2>
+        <h2 class="section-title">Estatísticas de Desempenho e Rede</h2>
+        <p style="margin-bottom: 20px;">Utilize os filtros abaixo para escolher o período, a máquina e o status/diagnóstico que deseja analisar.</p>
 
-        <p style="margin-bottom: 20px;">
-            Acompanhamento temporal e histórico dos testes de monitoramento de rede.
-        </p>
+        <div class="filter-container">
+            <div class="filter-group">
+                <label for="data-inicio"><strong>Data Início:</strong></label>
+                <input type="date" id="data-inicio">
+            </div>
 
-        <!-- Container do Gráfico -->
+            <div class="filter-group">
+                <label for="data-fim"><strong>Data Fim:</strong></label>
+                <input type="date" id="data-fim">
+            </div>
+
+            <div class="filter-group">
+                <label for="maquina-select"><strong>Máquina:</strong></label>
+                <select id="maquina-select" onchange="filtrarEAtualizarView()">
+                    <option value="todas">Todas as Máquinas</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="status-select"><strong>Status / Diagnóstico:</strong></label>
+                <select id="status-select" onchange="filtrarEAtualizarView()">
+                    <option value="todos">Todos os Status</option>
+                </select>
+            </div>
+
+            <button onclick="carregarEstatisticas()">Buscar Dados</button>
+        </div>
+
+        <div id="historico-error-container"></div>
+
         <article class="monitor-card" style="margin-bottom: 30px;">
-            <div style="position: relative; height: 40vh; width: 100%;">
+            <div id="chart-warning" style="text-align: center; padding: 40px 20px; color: #6b7280; font-style: italic; display: none;">
+                Selecione uma máquina específica no filtro acima para visualizar o gráfico temporal.
+            </div>
+            <div id="chart-container" style="position: relative; height: 40vh; width: 100%; display: none;">
                 <canvas id="historyChart"></canvas>
             </div>
         </article>
 
         <table class="network-table">
-
             <thead>
                 <tr>
+                    <th>MÁQUINA</th>
                     <th>DATA / HORA</th>
-                    <th>DOWNLOAD</th>
-                    <th>UPLOAD</th>
-                    <th>PING</th>
-                    <th>JITTER</th>
-                    <th>PACOTES DESCARTADOS</th>
-                    <th>HOST</th>
+                    <th>CPU (Med/Pico)</th>
+                    <th>RAM (Med/Pico)</th>
+                    <th>PING (Med/Pico)</th>
+                    <th>STATUS DECISÃO</th>
                 </tr>
             </thead>
-        
             <tbody id="history-table-body">
-        
+                <tr><td colspan="6" style="text-align:center;">Selecione um período e clique em Buscar Dados</td></tr>
             </tbody>
-        
         </table>
 
     </main>
@@ -79,106 +114,243 @@
     <script>
         const API_BASE_URL = (window.SCAAR_API_BASE_URL || "http://127.0.0.1:5000").replace(/\/$/, "");
         const historyTableBody = document.getElementById("history-table-body");
-        let chartInstance = null; // Variável para guardar o gráfico
+        const errorContainer = document.getElementById("historico-error-container");
+        let chartInstance = null;
+        let dadosCompletos = [];
 
-        function formatNumber(value, suffix = "", digits = 1) {
-            if (value === null || value === undefined || value === "") return "N/D";
-            const n = Number(value);
-            return Number.isFinite(n)
-                ? `${n.toLocaleString("pt-BR", { maximumFractionDigits: digits })}${suffix}`
-                : "N/D";
-        }
+        window.onload = () => {
+            const hoje = new Date();
+            const semanaPassada = new Date();
+            semanaPassada.setDate(hoje.getDate() - 7);
 
-        function formatDate(value) {
-            if (!value) return "N/D";
-            const date = new Date(String(value).replace(" ", "T"));
-            return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("pt-BR");
-        }
+            document.getElementById('data-fim').value = hoje.toISOString().split('T')[0];
+            document.getElementById('data-inicio').value = semanaPassada.toISOString().split('T')[0];
 
-        function addCell(row, value) {
+            carregarEstatisticas();
+        };
+
+        function addCell(row, value, className = "") {
             const cell = document.createElement("td");
-            cell.textContent = value;
+            cell.innerHTML = value;
+            if (className) cell.className = className;
             row.appendChild(cell);
         }
 
-        async function carregarHost() {
+        function exibirErroHistorico(infoErro, isWarning = false) {
+            const extraClass = isWarning ? "error-box-warning" : "";
+            errorContainer.innerHTML = `
+                <div class="error-box ${extraClass}" role="alert">
+                    <div class="error-box-header">
+                        <h3 class="error-box-title">${infoErro.titulo}</h3>
+                        <span class="error-code-pill">${infoErro.codigo}</span>
+                    </div>
+                    <p class="error-box-message">${infoErro.mensagem}</p>
+                    <div class="error-box-meta">
+                        <span><strong>Módulo:</strong> ${infoErro.modulo}</span>
+                        <span><strong>Horário:</strong> ${infoErro.horario}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function limparErroHistorico() {
+            errorContainer.innerHTML = "";
+        }
+
+        async function carregarEstatisticas() {
+            const inicio = document.getElementById("data-inicio").value;
+            const fim = document.getElementById("data-fim").value;
+
+            limparErroHistorico();
+
+            if (!inicio || !fim) {
+                exibirErroHistorico({
+                    codigo: "SCAAR-UI-001",
+                    titulo: "Filtro de período incompleto",
+                    mensagem: "Selecione as datas de início e fim no calendário antes de iniciar a busca.",
+                    modulo: "Histórico & Análise",
+                    horario: new Date().toLocaleString("pt-BR")
+                }, true);
+                return;
+            }
+
+            historyTableBody.innerHTML = "<tr><td colspan='6' style='text-align:center;'>Buscando estatísticas...</td></tr>";
+
             try {
-                const response = await fetch(`${API_BASE_URL}/api/estado`, { cache: "no-store" });
-                const dados = await response.json();
-                if (dados.host && dados.host.nome_maquina) {
-                    document.getElementById("host-name").textContent = dados.host.nome_maquina;
-                    document.getElementById("host-os").textContent = dados.host.sistema_operacional || "SO não informado";
+                const url = `${API_BASE_URL}/api/estatisticas?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`;
+                const response = await fetch(url, { cache: "no-store" });
+
+                if (!response.ok) {
+                    let erroServidor = null;
+                    try {
+                        erroServidor = await response.json();
+                    } catch (_) {
+                        erroServidor = null;
+                    }
+
+                    throw {
+                        codigo: (erroServidor && erroServidor.codigo) || `SCAAR-API-${response.status}`,
+                        titulo: (erroServidor && erroServidor.titulo) || "Falha ao consultar estatísticas",
+                        mensagem: (erroServidor && erroServidor.mensagem) || "O servidor retornou uma resposta inesperada.",
+                        modulo: (erroServidor && erroServidor.modulo) || "Estatísticas (/api/estatisticas)",
+                        horario: (erroServidor && erroServidor.horario) || new Date().toLocaleString("pt-BR")
+                    };
                 }
+
+                dadosCompletos = await response.json();
+                atualizarDropdownMaquinas(dadosCompletos);
+                atualizarDropdownStatus(dadosCompletos);
+                filtrarEAtualizarView();
+
             } catch (error) {
-                console.error("Erro ao carregar host:", error);
-                document.getElementById("host-name").textContent = "Erro de conexão";
-                document.getElementById("host-os").textContent = "Sem dados da API";
+                const infoErro = (error && error.codigo) ? error : {
+                    codigo: "SCAAR-NET-001",
+                    titulo: "Conexão interrompida",
+                    mensagem: "Não foi possível estabelecer comunicação com o servidor de monitoramento.",
+                    modulo: "Estatísticas (/api/estatisticas)",
+                    horario: new Date().toLocaleString("pt-BR")
+                };
+
+                console.error(`[${infoErro.codigo}] Falha em ${infoErro.modulo} às ${infoErro.horario}:`, error);
+                exibirErroHistorico(infoErro, false);
+                document.getElementById('chart-container').style.display = 'none';
+                document.getElementById('chart-warning').style.display = 'none';
+                historyTableBody.innerHTML = "<tr><td colspan='6' style='text-align:center; color:#6b7280;'>Não foi possível carregar os registros.</td></tr>";
             }
         }
 
-        async function carregarHistorico() {
-            historyTableBody.innerHTML = "";
-            const loading = document.createElement("tr");
-            addCell(loading, "Carregando histórico...");
-            loading.firstChild.colSpan = 7;
-            historyTableBody.appendChild(loading);
+        function atualizarDropdownMaquinas(dados) {
+            const select = document.getElementById("maquina-select");
+            const valorAtual = select.value;
 
-            try {
-                const response = await fetch(`${API_BASE_URL}/api/testes-rede?limite=50`, { cache: "no-store" });
-                const dados = await response.json().catch(() => []);
-                if (!response.ok) throw new Error(dados.detalhe || dados.erro || `Erro HTTP ${response.status}`);
+            const maquinas = [...new Set(dados.map(item => item.maquina))].sort();
+            select.innerHTML = '<option value="todas">Todas as Máquinas</option>';
 
-                historyTableBody.innerHTML = "";
-                if (!Array.isArray(dados) || dados.length === 0) {
-                    const row = document.createElement("tr");
-                    addCell(row, "Nenhum teste de rede registrado ainda.");
-                    row.firstChild.colSpan = 7;
-                    historyTableBody.appendChild(row);
-                    return;
-                }
-
-                // Preenche a tabela (do mais novo pro mais velho)
-                dados.forEach((item) => {
-                    const row = document.createElement("tr");
-                    addCell(row, formatDate(item.data_hora_teste));
-                    addCell(row, formatNumber(item.download_mbps, " Mbps"));
-                    addCell(row, formatNumber(item.upload_mbps, " Mbps"));
-                    addCell(row, formatNumber(item.ping_ms, " ms"));
-                    addCell(row, item.jitter_ms == null ? "N/D" : formatNumber(item.jitter_ms, " ms"));
-                    addCell(row, item.pacotes_descartados == null ? "N/D" : String(item.pacotes_descartados));
-                    addCell(row, item.nome_maquina || `Host ${item.id_host}`);
-                    historyTableBody.appendChild(row);
-                });
-
-                // Desenha o gráfico
-                renderizarGrafico(dados);
-
-            } catch (error) {
-                console.error("Erro ao carregar histórico:", error);
-                historyTableBody.innerHTML = "";
-                const row = document.createElement("tr");
-                addCell(row, `Não foi possível carregar o histórico: ${error.message}`);
-                row.firstChild.colSpan = 7;
-                historyTableBody.appendChild(row);
-            }
-        }
-
-        function renderizarGrafico(dados) {
-            // Inverte o array para o gráfico ir do mais antigo (esquerda) para o mais novo (direita)
-            const dadosCronologicos = [...dados].reverse();
-
-            const labelsX = dadosCronologicos.map(item => {
-                const d = new Date(String(item.data_hora_teste).replace(" ", "T"));
-                return `${d.toLocaleDateString("pt-BR").substring(0, 5)} ${d.toLocaleTimeString("pt-BR", {hour: '2-digit', minute:'2-digit'})}`;
+            maquinas.forEach(m => {
+                const option = document.createElement("option");
+                option.value = m;
+                option.textContent = m;
+                select.appendChild(option);
             });
 
-            const dadosDownload = dadosCronologicos.map(item => item.download_mbps);
-            const dadosUpload = dadosCronologicos.map(item => item.upload_mbps);
-            const dadosPing = dadosCronologicos.map(item => item.ping_ms);
+            if (maquinas.includes(valorAtual)) {
+                select.value = valorAtual;
+            }
+        }
+
+        function atualizarDropdownStatus(dados) {
+            const select = document.getElementById("status-select");
+            const valorAtual = select.value;
+            const contagem = {};
+
+            dados.forEach(item => {
+                const partes = String(item.status_decisao || "Normal")
+                    .split("|")
+                    .map(s => s.trim())
+                    .filter(Boolean);
+
+                partes.forEach(status => {
+                    contagem[status] = (contagem[status] || 0) + 1;
+                });
+            });
+
+            const listaStatus = Object.keys(contagem).sort((a, b) => {
+                if (a === "Normal") return -1;
+                if (b === "Normal") return 1;
+                return a.localeCompare(b, "pt-BR");
+            });
+
+            select.innerHTML = '<option value="todos">Todos os Status</option>';
+
+            listaStatus.forEach(status => {
+                const option = document.createElement("option");
+                option.value = status;
+                option.textContent = `${status} (${contagem[status]})`;
+                select.appendChild(option);
+            });
+
+            if (listaStatus.includes(valorAtual)) {
+                select.value = valorAtual;
+            }
+        }
+
+        function filtrarEAtualizarView() {
+            const maquinaSelecionada = document.getElementById("maquina-select").value;
+            const statusSelecionado = document.getElementById("status-select").value;
+
+            let dadosFiltrados = dadosCompletos;
+
+            if (maquinaSelecionada !== "todas") {
+                dadosFiltrados = dadosFiltrados.filter(item => item.maquina === maquinaSelecionada);
+            }
+
+            if (statusSelecionado !== "todos") {
+                dadosFiltrados = dadosFiltrados.filter(item => {
+                    const partes = String(item.status_decisao || "Normal")
+                        .split("|")
+                        .map(s => s.trim());
+                    return partes.includes(statusSelecionado);
+                });
+            }
+
+            preencherTabela(dadosFiltrados);
+            renderizarGrafico(dadosFiltrados, maquinaSelecionada);
+        }
+
+        function preencherTabela(dados) {
+            historyTableBody.innerHTML = "";
+
+            if (!Array.isArray(dados) || dados.length === 0) {
+                historyTableBody.innerHTML = "<tr><td colspan='6' style='text-align:center;'>Nenhum dado encontrado para os filtros selecionados.</td></tr>";
+                return;
+            }
+
+            dados.forEach((item) => {
+                const row = document.createElement("tr");
+                const hw = item.estatisticas_hardware;
+                const net = item.estatisticas_rede;
+
+                addCell(row, item.maquina);
+                const partesData = item.data.split('-');
+                addCell(row, `${partesData[2]}/${partesData[1]}/${partesData[0]} às ${item.hora.toString().padStart(2, '0')}h`);
+                addCell(row, `${hw.media_cpu_pct.toFixed(1)}% / <strong>${hw.pico_cpu_pct.toFixed(1)}%</strong>`);
+                addCell(row, `${hw.media_ram_pct.toFixed(1)}% / <strong>${hw.pico_ram_pct.toFixed(1)}%</strong>`);
+                addCell(row, `${net.media_ping_ms.toFixed(1)}ms / <strong>${net.pico_ping_ms.toFixed(1)}ms</strong>`);
+
+                let statusClass = "status-normal";
+                if (item.status_decisao !== "Normal") {
+                    statusClass = item.status_decisao.includes("Crítica") ? "status-critico" : "status-alerta";
+                }
+                addCell(row, item.status_decisao, statusClass);
+
+                historyTableBody.appendChild(row);
+            });
+        }
+
+        function renderizarGrafico(dados, maquinaSelecionada) {
+            const chartContainer = document.getElementById('chart-container');
+            const chartWarning = document.getElementById('chart-warning');
+
+            if (maquinaSelecionada === "todas" || dados.length === 0) {
+                chartContainer.style.display = 'none';
+                chartWarning.style.display = dados.length > 0 ? 'block' : 'none';
+                return;
+            }
+
+            chartContainer.style.display = 'block';
+            chartWarning.style.display = 'none';
+
+            const labelsX = dados.map(item => {
+                const partes = item.data.split('-');
+                return `${partes[2]}/${partes[1]} ${item.hora}h`;
+            });
+
+            const dadosCpu = dados.map(item => item.estatisticas_hardware.media_cpu_pct);
+            const dadosRam = dados.map(item => item.estatisticas_hardware.media_ram_pct);
+            const dadosPing = dados.map(item => item.estatisticas_rede.media_ping_ms);
 
             const ctx = document.getElementById('historyChart').getContext('2d');
 
-            // Destrói o gráfico anterior caso a função seja chamada novamente (ex: refresh)
             if (chartInstance) {
                 chartInstance.destroy();
             }
@@ -189,75 +361,40 @@
                     labels: labelsX,
                     datasets: [
                         {
-                            label: 'Download (Mbps)',
-                            data: dadosDownload,
-                            borderColor: '#22c55e', // Verde
-                            backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                            borderWidth: 2,
-                            tension: 0.4,
-                            fill: true
+                            label: 'Média CPU (%)', data: dadosCpu,
+                            borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2, tension: 0.3, fill: true
                         },
                         {
-                            label: 'Upload (Mbps)',
-                            data: dadosUpload,
-                            borderColor: '#3b82f6', // Azul
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            borderWidth: 2,
-                            tension: 0.4,
-                            fill: true
+                            label: 'Média RAM (%)', data: dadosRam,
+                            borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                            borderWidth: 2, tension: 0.3, fill: true
                         },
                         {
-                            label: 'Ping (ms)',
-                            data: dadosPing,
-                            borderColor: '#f59e0b', // Laranja
-                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                            borderWidth: 2,
-                            tension: 0.4,
-                            fill: true,
-                            hidden: true // Começa oculto para não achatar as velocidades se for muito alto
+                            label: 'Média Ping (ms)', data: dadosPing,
+                            borderColor: '#f59e0b', backgroundColor: 'transparent',
+                            borderWidth: 2, borderDash: [5, 5], tension: 0.3, fill: false, yAxisID: 'y1'
                         }
                     ]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
-                    },
-                    plugins: {
-                        legend: {
-                            position: 'top',
-                            labels: {
-                                font: { family: 'Arial, Helvetica, sans-serif' },
-                                usePointStyle: true
-                            }
-                        },
-                        tooltip: {
-                            backgroundColor: '#111111',
-                            titleFont: { size: 13 },
-                            bodyFont: { size: 13 },
-                            padding: 10,
-                            cornerRadius: 6
-                        }
-                    },
+                    responsive: true, maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top' } },
                     scales: {
-                        x: {
-                            grid: { display: false },
-                            ticks: { maxTicksLimit: 10 } // Evita amontoar datas se houver muitos testes
-                        },
+                        x: { ticks: { maxTicksLimit: 12 } },
                         y: {
-                            beginAtZero: true,
-                            grid: { color: '#e3e3e6' }
+                            type: 'linear', display: true, position: 'left',
+                            title: { display: true, text: 'Uso (%)' }, min: 0, max: 100
+                        },
+                        y1: {
+                            type: 'linear', display: true, position: 'right',
+                            title: { display: true, text: 'Latência (ms)' }, grid: { drawOnChartArea: false }, min: 0
                         }
                     }
                 }
             });
         }
-
-        carregarHost();
-        carregarHistorico();
     </script>
 </body>
-
 </html>
